@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Half Marathon Tracker</title>
+
+<!-- App-like / PWA settings -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Half Marathon">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#06b6d4">
+<meta name="application-name" content="Half Marathon Tracker">
+<link rel="manifest" href="manifest.json">
+
+<style>
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --accent: #06b6d4;
+  --accent-dark: #0891b2;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --today: #fbbf24;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+.container { max-width: 1200px; margin: 0 auto; padding: 1rem; }
+header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  padding: 1.5rem 0;
+  border-bottom: 1px solid #334155;
+  text-align: center;
+}
+h1 { margin: 0; font-size: 1.8rem; color: var(--accent); }
+.subtitle { color: var(--muted); margin-top: 0.25rem; }
+.login-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 80vh;
+}
+.login-card {
+  background: var(--card);
+  padding: 2.5rem;
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  text-align: center;
+  max-width: 400px;
+  width: 100%;
+}
+input, button, textarea {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  margin: 0.5rem 0;
+  border-radius: 0.5rem;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: var(--text);
+  font-size: 1rem;
+}
+button {
+  background: var(--accent);
+  color: #0f172a;
+  font-weight: bold;
+  cursor: pointer;
+  border: none;
+  transition: background 0.2s;
+}
+button:hover { background: var(--accent-dark); color: white; }
+button.secondary { background: #334155; color: var(--text); }
+button.success { background: var(--success); color: white; }
+button.danger { background: var(--danger); color: white; }
+.hidden { display: none !important; }
+.user-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.motivation {
+  background: linear-gradient(90deg, #06b6d422, #22c55e22);
+  padding: 1rem;
+  border-radius: 0.75rem;
+  margin: 1rem 0;
+  font-style: italic;
+  text-align: center;
+  border: 1px solid #06b6d444;
+}
+.calendar-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 1rem 0;
+}
+.calendar-controls h2 { margin: 0; }
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 1rem 0;
+}
+.day-header {
+  text-align: center;
+  font-weight: bold;
+  padding: 0.5rem;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.day-cell {
+  background: var(--card);
+  min-height: 100px;
+  padding: 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid #334155;
+  cursor: pointer;
+  position: relative;
+  font-size: 0.8rem;
+  transition: transform 0.1s, border-color 0.2s;
+}
+.day-cell:hover { transform: translateY(-2px); border-color: var(--accent); }
+.day-cell.empty { background: transparent; border: none; cursor: default; }
+.day-cell.today { border: 2px solid var(--today); }
+.day-cell.completed { background: #14532d; border-color: var(--success); }
+.day-cell.missed { background: #7f1d1d; border-color: var(--danger); }
+.day-cell.incomplete-required { background: #7f1d1d44; border-color: var(--danger); }
+.day-cell.rest { opacity: 0.65; }
+.day-cell.race { background: #581c8744; border-color: #a855f7; }
+.day-number { font-weight: bold; font-size: 0.95rem; margin-bottom: 0.2rem; }
+.session-title { line-height: 1.2; color: var(--text); }
+.day-cell.completed .session-title { color: #bbf7d0; }
+.modal {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.modal-content {
+  background: var(--card);
+  padding: 2rem;
+  border-radius: 1rem;
+  max-width: 500px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.tabs { display: flex; gap: 0.5rem; margin: 1rem 0; flex-wrap: wrap; }
+.tab {
+  padding: 0.5rem 1rem;
+  background: #334155;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  border: none;
+  color: var(--text);
+}
+.tab.active { background: var(--accent); color: #0f172a; font-weight: bold; }
+.section { display: none; }
+.section.active { display: block; }
+.card { background: var(--card); border-radius: 1rem; padding: 1.5rem; margin: 1rem 0; }
+.log-entry { background: #0f172a; padding: 1rem; border-radius: 0.5rem; margin: 0.5rem 0; border-left: 3px solid var(--accent); }
+.stats { display: flex; gap: 1rem; flex-wrap: wrap; }
+.stat { background: #0f172a; padding: 0.75rem 1rem; border-radius: 0.5rem; text-align: center; min-width: 120px; }
+.stat .number { font-size: 1.5rem; font-weight: bold; color: var(--accent); }
+footer { text-align: center; color: var(--muted); padding: 2rem; font-size: 0.85rem; }
+@media (max-width: 700px) {
+  .day-cell { min-height: 70px; font-size: 0.7rem; }
+  h1 { font-size: 1.4rem; }
+}
+</style>
+</head>
+<body>
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <h1>Half Marathon Calendar Tracker</h1>
+    <p class="subtitle">Beginner Plan by Tom Craggs<br>Starts Monday 4 January 2027</p>
+    <p>Enter your name to save progress</p>
+    <input type="text" id="usernameInput" placeholder="Your name" autocomplete="username">
+    <button onclick="login()">Start Tracking</button>
+    <p style="font-size:0.85rem; color:var(--muted); margin-top:1rem;">Data stays private in this browser.</p>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="container">
+      <h1>Half Marathon Training Calendar</h1>
+      <p class="subtitle">Click any day to mark training complete (green) or incomplete</p>
+    </div>
+  </header>
+  <div class="container">
+    <div class="user-bar">
+      <div>Welcome, <strong id="displayName"></strong></div>
+      <button class="secondary" onclick="logout()" style="width:auto; padding:0.5rem 1rem;">Switch User</button>
+    </div>
+
+    <div class="motivation" id="motivationBanner"></div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showSection('calendar')">Calendar</button>
+      <button class="tab" onclick="showSection('progress')">Progress Logs</button>
+      <button class="tab" onclick="showSection('guide')">RPE Guide & Plan</button>
+    </div>
+
+    <div id="calendar" class="section active">
+      <div class="calendar-controls">
+        <button onclick="changeMonth(-1)" style="width:auto; padding:0.5rem 1rem;">← Prev</button>
+        <h2 id="monthTitle"></h2>
+        <button onclick="changeMonth(1)" style="width:auto; padding:0.5rem 1rem;">Next →</button>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+      <p style="text-align:center; color:var(--muted); font-size:0.85rem;">
+        Green = Training Complete &nbsp;|&nbsp; Red = Training Missed &nbsp;|&nbsp; Click a day to update status and notes
+      </p>
+    </div>
+
+    <div id="progress" class="section">
+      <div class="card">
+        <h2>Track Your Progress</h2>
+        <p>Log how sessions felt so you can see your improvement over time.</p>
+        <textarea id="logNotes" placeholder="How did it feel? Notes..." rows="3"></textarea>
+        <input type="text" id="logDistance" placeholder="Distance (e.g. 5 km or 40 min)">
+        <input type="text" id="logTime" placeholder="Time (optional)">
+        <button onclick="addLog()">Save Log</button>
+        <div id="logsList"></div>
+      </div>
+      <div class="card">
+        <h3>Overall Progress</h3>
+        <div id="overallProgress"></div>
+      </div>
+    </div>
+
+    <div id="guide" class="section">
+      <div class="card">
+        <h2>RPE Scale</h2>
+        <div id="rpeScale"></div>
+      </div>
+      <div class="card">
+        <h2>Full Plan Summary</h2>
+        <div id="fullPlan"></div>
+      </div>
+    </div>
+  </div>
+  <footer>
+    Plan by Tom Craggs, England Athletics Running Coach. Listen to your body. Rest is training.
+  </footer>
+</div>
+
+<div id="dayModal" class="modal hidden">
+  <div class="modal-content">
+    <h2 id="modalTitle"></h2>
+    <pre id="modalDesc" style="white-space: pre-wrap; font-family: inherit; background:#0f172a; padding:1rem; border-radius:0.5rem;"></pre>
+    <p id="modalStatus"></p>
+    <div id="modalButtons" style="display:flex; gap:0.5rem; margin:1rem 0;">
+      <button id="btnComplete" class="success" onclick="setPendingStatus('complete')">Training Complete</button>
+      <button id="btnMissed" class="danger" onclick="setPendingStatus('missed')">Training Missed</button>
+    </div>
+    <label style="display:block; margin-top:1rem; font-weight:bold;">Notes</label>
+    <textarea id="dayNotes" placeholder="Add notes for this day..." rows="3"></textarea>
+    <button onclick="updateDay()" style="margin-top:1rem;">Update</button>
+  </div>
+</div>
+
+<script>
+const PLAN = [
+  [
+    {day: 'Mon', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Tue', title: 'Intervals', desc: 'Warm up: 10 min easy run at 2-3/10 effort\nMain Session: 4 sets of 5 minutes at 6-7/10 effort with 90-120s jog recovery\nCool down: 5-10 min easy run at 2-3/10 effort', required: true, type: 'quality'},
+    {day: 'Wed', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Thu', title: 'Easy Run', desc: 'Run Session: 30-40 min easy run at 2-3/10 effort', required: true, type: 'easy'},
+    {day: 'Fri', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Sat', title: 'Optional XT', desc: 'Rest or Run/XT session: 30 min easy at 2-3/10 effort', required: false, type: 'optional'},
+    {day: 'Sun', title: 'Long Run', desc: 'Run Session: 60-70 minutes at 2-4/10 effort include short brisk walk breaks as needed', required: true, type: 'long'}
+  ],
+  [
+    {day: 'Mon', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Tue', title: 'Intervals', desc: 'Warm up: 10 min easy run at 2-3/10 effort\nMain Session: 4 sets of 6 minutes at 6-7/10 effort with 90-120s jog recovery\nCool down: 5-10 min easy run at 2-3/10 effort', required: true, type: 'quality'},
+    {day: 'Wed', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Thu', title: 'Easy Run', desc: 'Run Session: 30-40 min easy run at 2-3/10 effort with the final 10 at 6/10 if you feel good', required: true, type: 'easy'},
+    {day: 'Fri', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Sat', title: 'Optional XT', desc: 'Rest or Run/XT session: 30 min easy at 2-3/10 effort', required: false, type: 'optional'},
+    {day: 'Sun', title: 'Long Run', desc: 'Run Session: 70-80 minutes at 2-4/10 effort include short brisk walk breaks as needed', required: true, type: 'long'}
+  ],
+  [
+    {day: 'Mon', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Tue', title: 'Intervals', desc: 'Warm up: 10 min easy run at 2-3/10 effort\nMain Session: 3 sets of 8 minutes at 6-7/10 effort with 90-120s jog recovery\nCool down: 5-10 min easy run at 2-3/10 effort', required: true, type: 'quality'},
+    {day: 'Wed', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Thu', title: 'Easy Run', desc: 'Run Session: 35 min easy run at 2-3/10', required: true, type: 'easy'},
+    {day: 'Fri', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Sat', title: 'Optional XT', desc: 'Rest or Run/XT session: 30-40 min easy at 2-3/10 effort', required: false, type: 'optional'},
+    {day: 'Sun', title: 'Long Run', desc: 'Run Session: 80-90 minutes at 2-4/10 effort include short brisk walk breaks as needed', required: true, type: 'long'}
+  ],
+  [
+    {day: 'Mon', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Tue', title: 'Speed', desc: 'Warm up: 10 min easy run at 2-3/10 effort\nMain Session: 5 mins, 4 mins, 3 mins, 2 mins, 1 min with 90 secs recovery. Work between 6/10 & 8-9/10 aim to get faster as you go through\nCool down: 5-10 min easy run at 2-3/10 effort', required: true, type: 'quality'},
+    {day: 'Wed', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Thu', title: 'Easy Run', desc: 'Run Session: 30 min easy run at 2-3/10 effort', required: true, type: 'easy'},
+    {day: 'Fri', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Sat', title: 'Time Trial', desc: '5-8km time trial or a 30 min easy run or rest if tired', required: false, type: 'optional'},
+    {day: 'Sun', title: 'Long Run', desc: 'Run Session: 60 minutes at 2-4/10 effort include short brisk walk breaks as needed', required: true, type: 'long'}
+  ],
+  [
+    {day: 'Mon', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Tue', title: 'Intervals', desc: 'Warm up: 10 min easy run at 2-3/10 effort\nMain Session: 5 sets of 6 minutes at 6-7/10 effort with 90-120s jog recovery\nCool down: 5-10 min easy run at 2-3/10 effort', required: true, type: 'quality'},
+    {day: 'Wed', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Thu', title: 'Progression', desc: 'Run Session: 45 min run as: 15 mins easy at 2-3/10, 15 mins steady at 4-5/10, 15 mins at controlled discomfort 6-7/10 effort', required: true, type: 'quality'},
+    {day: 'Fri', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Sat', title: 'Optional XT', desc: 'Rest or Run/XT session: 40-50 min easy at 2-3/10 effort', required: false, type: 'optional'},
+    {day: 'Sun', title: 'Long Run', desc: 'Run Session: 90-105 minutes at 2-4/10 effort include short brisk walk breaks as needed', required: true, type: 'long'}
+  ],
+  [
+    {day: 'Mon', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Tue', title: 'Speed', desc: 'Warm up: 10 min easy run at 2-3/10 effort\nMain Session: 3 sets of 3 mins, 2 mins, 1 min with 90 secs walk or jog recovery between each effort and 2-3 minutes between sets. Work between 6/10 & 8-9/10.\nCool down: 5-10 min easy run at 2-3/10 effort', required: true, type: 'quality'},
+    {day: 'Wed', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Thu', title: 'Easy Run', desc: 'Run Session: 40-50 min easy run at 2-3/10 effort', required: true, type: 'easy'},
+    {day: 'Fri', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Sat', title: 'Optional XT', desc: 'Rest or Run/XT session: 40-50 min easy at 2-3/10 effort', required: false, type: 'optional'},
+    {day: 'Sun', title: 'Long Run', desc: '100-120 minutes at 2-4/10 effort include short brisk walk breaks as needed', required: true, type: 'long'}
+  ],
+  [
+    {day: 'Mon', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Tue', title: 'Intervals', desc: 'Warm up: 10 min easy run at 2-3/10 effort\nMain Session: 3 sets of 10 minutes at 6-7/10 effort with 90-120s jog recovery\nCool down: 5-10 min easy run at 2-3/10 effort', required: true, type: 'quality'},
+    {day: 'Wed', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Thu', title: 'Progression', desc: 'Run Session: 45 min run as: 15 mins easy at 2-3/10, 15 mins steady at 4-5/10, 15 mins at controlled discomfort 6-7/10 effort', required: true, type: 'quality'},
+    {day: 'Fri', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Sat', title: 'Optional XT', desc: 'Rest or Run/XT session: 30-45 min easy at 2-3/10 effort', required: false, type: 'optional'},
+    {day: 'Sun', title: 'Easy Long', desc: 'Run Session: 50 mins at 3-4/10 effort', required: true, type: 'long'}
+  ],
+  [
+    {day: 'Mon', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Tue', title: 'Shakeout', desc: 'Run Session: 30 mins at 2-3/10', required: true, type: 'easy'},
+    {day: 'Wed', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Thu', title: 'Shakeout', desc: 'Run Session: 20-30 mins at 2-3/10', required: true, type: 'easy'},
+    {day: 'Fri', title: 'Rest', desc: 'Rest day', required: false, type: 'rest'},
+    {day: 'Sat', title: 'RACE DAY', desc: 'HALF MARATHON RACE!! GOOD LUCK!', required: true, type: 'race'},
+    {day: 'Sun', title: 'Rest', desc: 'Rest and celebrate!', required: false, type: 'rest'}
+  ]
+];
+
+const RPE = [
+  {level: '0', desc: 'Sat at home in your armchair'},
+  {level: '1', desc: 'Brisk walking for some, very easy jogging for others. Able to fully converse with no effort.'},
+  {level: '2-3', desc: 'Easy running, able to hold a full conversation. Gentle, relaxed, feeling like you could run forever.'},
+  {level: '4-5', desc: 'Steady running. Able to speak in shorter sentences. Could keep going for 75 min – 2 hours.'},
+  {level: '6-7', desc: 'Controlled discomfort. Pace you could hold for ~60 mins in a race. Speak 2-3 words at a time.'},
+  {level: '8-9', desc: 'Working hard at 3km-10km effort. Focus to maintain pace. Strong breathing.'},
+  {level: '10', desc: 'Working very hard. Sustainable only for short periods.'}
+];
+
+const MOTIVATIONS = [
+  "Every green day is a step closer to your half marathon. You've got this!",
+  "Consistency is the secret. Mark today's session when you finish it.",
+  "Look ahead on the calendar – your race day is waiting for you.",
+  "If a week isn't complete, it repeats. That's how you build a strong base.",
+  "Progress isn't perfect. Show up and the calendar will turn green.",
+  "Your future self will thank you for the work you're doing now.",
+  "Track your progress in the Logs tab – watching yourself improve is motivating!"
+];
+
+const START_DATE = new Date(2027, 0, 4); // Monday 4 Jan 2027
+let currentUser = null;
+let userData = null;
+let viewDate = new Date(2027, 0, 1); // January 2027
+let selectedDate = null;
+
+function getStorageKey(name) {
+  return 'hm_calendar_' + name.toLowerCase().replace(/\s+/g, '_');
+}
+
+function loadUser(name) {
+  const key = getStorageKey(name);
+  const saved = localStorage.getItem(key);
+  if (saved) return JSON.parse(saved);
+  return { username: name, completed: {}, dayData: {}, logs: [], created: new Date().toISOString() };
+}
+
+function saveUser() {
+  if (!currentUser || !userData) return;
+  localStorage.setItem(getStorageKey(currentUser), JSON.stringify(userData));
+}
+
+function login() {
+  const name = document.getElementById('usernameInput').value.trim();
+  if (!name) return alert('Please enter your name');
+  currentUser = name;
+  userData = loadUser(name);
+  if (!userData.dayData) userData.dayData = {};
+  localStorage.setItem('hm_calendar_last', name);
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('displayName').textContent = name;
+  viewDate = new Date(); // start on current month, or force Jan 2027 if before
+  if (viewDate < new Date(2027, 0, 1)) viewDate = new Date(2027, 0, 1);
+  renderCalendar();
+  showMotivation();
+  renderProgress();
+}
+
+function logout() {
+  currentUser = null;
+  userData = null;
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('usernameInput').value = '';
+}
+
+function getISODate(d) {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function showMotivation() {
+  document.getElementById('motivationBanner').textContent = MOTIVATIONS[Math.floor(Math.random() * MOTIVATIONS.length)];
+}
+
+function getSessionForDate(date) {
+  const d = new Date(date);
+  d.setHours(0,0,0,0);
+  const start = new Date(START_DATE);
+  start.setHours(0,0,0,0);
+  const diffDays = Math.floor((d - start) / (86400000));
+  if (diffDays < 0) return null;
+  const calendarWeek = Math.floor(diffDays / 7);
+  const dayOfWeek = diffDays % 7;
+  const planWeek = getPlanWeekForCalendarWeek(calendarWeek);
+  if (planWeek > 8) return { title: 'Post-race', desc: 'Congratulations – you finished the plan!', required: false, type: 'done', planWeek: 9 };
+  const session = PLAN[planWeek - 1][dayOfWeek];
+  return { ...session, planWeek, dayIndex: dayOfWeek, calendarWeek };
+}
+
+function getPlanWeekForCalendarWeek(calWeek) {
+  let planWeek = 1;
+  for (let w = 0; w < calWeek; w++) {
+    if (isWeekFullyCompleted(planWeek)) {
+      planWeek = Math.min(planWeek + 1, 9);
+    }
+  }
+  return planWeek;
+}
+
+function isWeekFullyCompleted(planWeek) {
+  if (planWeek < 1 || planWeek > 8) return false;
+  const week = PLAN[planWeek - 1];
+  for (let d = 0; d < 7; d++) {
+    if (week[d].required) {
+      if (!userData.completed[planWeek + '-' + d]) return false;
+    }
+  }
+  return true;
+}
+
+function changeMonth(delta) {
+  viewDate.setMonth(viewDate.getMonth() + delta);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  document.getElementById('monthTitle').textContent = viewDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+  const firstDay = new Date(year, month, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7; // Monday start
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  let html = '<div class="day-header">Mon</div><div class="day-header">Tue</div><div class="day-header">Wed</div><div class="day-header">Thu</div><div class="day-header">Fri</div><div class="day-header">Sat</div><div class="day-header">Sun</div>';
+
+  for (let i = 0; i < startOffset; i++) {
+    html += '<div class="day-cell empty"></div>';
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const cellDate = new Date(year, month, day);
+    const session = getSessionForDate(cellDate);
+    const isToday = cellDate.getTime() === today.getTime();
+    let classes = 'day-cell';
+    if (isToday) classes += ' today';
+    let title = '';
+    let key = null;
+
+    if (session && session.planWeek <= 8) {
+      title = session.title;
+      const iso = getISODate(cellDate);
+      const dayInfo = userData.dayData[iso] || {};
+      if (dayInfo.status === 'complete') classes += ' completed';
+      else if (dayInfo.status === 'missed') classes += ' missed';
+      else if (session.required && cellDate < today) classes += ' incomplete-required';
+      if (session.type === 'rest') classes += ' rest';
+      if (session.type === 'race') classes += ' race';
+    } else if (session && session.planWeek > 8) {
+      title = 'Done!';
+    }
+
+    html += `<div class="${classes}" onclick="openDay(${year}, ${month}, ${day})">
+      <div class="day-number">${day}</div>
+      <div class="session-title">${title}</div>
+    </div>`;
+  }
+
+  document.getElementById('calendarGrid').innerHTML = html;
+}
+
+function openDay(year, month, day) {
+  selectedDate = new Date(year, month, day);
+  const session = getSessionForDate(selectedDate);
+  const modal = document.getElementById('dayModal');
+  const titleEl = document.getElementById('modalTitle');
+  const descEl = document.getElementById('modalDesc');
+  const statusEl = document.getElementById('modalStatus');
+  const notesEl = document.getElementById('dayNotes');
+  const iso = getISODate(selectedDate);
+  const dayInfo = userData.dayData[iso] || {};
+
+  // Reset pending
+  window.pendingStatus = dayInfo.status || null;
+  updateStatusButtons();
+
+  if (!session || session.planWeek > 8) {
+    titleEl.textContent = selectedDate.toLocaleDateString();
+    descEl.textContent = session ? session.desc : 'Before training starts or after the plan.';
+    statusEl.textContent = '';
+    notesEl.value = dayInfo.notes || '';
+    document.getElementById('modalButtons').style.display = 'none';
+  } else {
+    document.getElementById('modalButtons').style.display = 'flex';
+    titleEl.textContent = `${selectedDate.toLocaleDateString()} – Plan Week ${session.planWeek} ${session.day}`;
+    descEl.textContent = session.desc;
+    statusEl.innerHTML = dayInfo.status === 'complete'
+      ? '<strong style="color:var(--success);">Currently: Completed</strong>'
+      : dayInfo.status === 'missed'
+      ? '<strong style="color:var(--danger);">Currently: Missed</strong>'
+      : (session.required ? '<strong>Not yet marked (required)</strong>' : 'Optional session');
+    notesEl.value = dayInfo.notes || '';
+  }
+  modal.classList.remove('hidden');
+}
+
+function setPendingStatus(status) {
+  window.pendingStatus = status;
+  updateStatusButtons();
+}
+
+function updateStatusButtons() {
+  const btnC = document.getElementById('btnComplete');
+  const btnM = document.getElementById('btnMissed');
+  if (!btnC || !btnM) return;
+  btnC.style.opacity = window.pendingStatus === 'complete' ? '1' : '0.6';
+  btnM.style.opacity = window.pendingStatus === 'missed' ? '1' : '0.6';
+  btnC.style.outline = window.pendingStatus === 'complete' ? '2px solid white' : 'none';
+  btnM.style.outline = window.pendingStatus === 'missed' ? '2px solid white' : 'none';
+}
+
+function updateDay() {
+  if (!selectedDate) return;
+  const iso = getISODate(selectedDate);
+  const notes = document.getElementById('dayNotes').value.trim();
+  const session = getSessionForDate(selectedDate);
+  if (!userData.dayData[iso]) userData.dayData[iso] = {};
+  userData.dayData[iso].notes = notes;
+  if (window.pendingStatus) {
+    userData.dayData[iso].status = window.pendingStatus;
+    if (session && session.planWeek <= 8) {
+      const key = session.planWeek + '-' + session.dayIndex;
+      if (window.pendingStatus === 'complete') {
+        userData.completed[key] = true;
+      } else if (window.pendingStatus === 'missed') {
+        // Keep completed key if other days completed it; for simplicity leave it
+        // Week advances only if completed key is set
+      }
+    }
+  }
+  saveUser();
+  closeModal();
+  renderCalendar();
+  renderProgress();
+  showMotivation();
+}
+
+function closeModal() {
+  document.getElementById('dayModal').classList.add('hidden');
+  selectedDate = null;
+}
+
+function addLog() {
+  const notes = document.getElementById('logNotes').value.trim();
+  const distance = document.getElementById('logDistance').value.trim();
+  const time = document.getElementById('logTime').value.trim();
+  if (!notes && !distance) return alert('Add some notes or distance');
+  const info = getSessionForDate(new Date());
+  userData.logs.unshift({
+    date: new Date().toISOString(),
+    planWeek: info ? info.planWeek : null,
+    notes, distance, time
+  });
+  document.getElementById('logNotes').value = '';
+  document.getElementById('logDistance').value = '';
+  document.getElementById('logTime').value = '';
+  saveUser();
+  renderProgress();
+  showMotivation();
+}
+
+function renderProgress() {
+  const list = document.getElementById('logsList');
+  if (!userData || !userData.logs.length) {
+    list.innerHTML = '<p>No logs yet. Complete a session and record how it went.</p>';
+  } else {
+    list.innerHTML = userData.logs.slice(0, 15).map(l => `
+      <div class="log-entry">
+        <strong>${new Date(l.date).toLocaleDateString()}</strong> ${l.planWeek ? '(Week ' + l.planWeek + ')' : ''}<br>
+        ${l.distance ? l.distance + (l.time ? ' • ' + l.time : '') + '<br>' : ''}
+        ${l.notes || ''}
+      </div>
+    `).join('');
+  }
+
+  if (!userData) return;
+  let completedWeeks = 0;
+  for (let w = 1; w <= 8; w++) if (isWeekFullyCompleted(w)) completedWeeks++;
+  document.getElementById('overallProgress').innerHTML = `
+    <div class="stats">
+      <div class="stat"><div class="number">${completedWeeks}/8</div>Plan Weeks Done</div>
+      <div class="stat"><div class="number">${Object.keys(userData.completed).length}</div>Sessions Marked</div>
+      <div class="stat"><div class="number">${userData.logs.length}</div>Logs</div>
+    </div>
+    <p style="margin-top:1rem;">Green days on the calendar show your progress. Incomplete required weeks automatically repeat until finished.</p>
+  `;
+}
+
+function renderGuide() {
+  document.getElementById('rpeScale').innerHTML = RPE.map(r => `
+    <div style="margin:0.5rem 0; padding:0.5rem; background:#0f172a; border-radius:0.4rem;">
+      <strong>${r.level}</strong> – ${r.desc}
+    </div>
+  `).join('');
+  document.getElementById('fullPlan').innerHTML = PLAN.map((week, wi) => `
+    <h3>Week ${wi+1}</h3>
+    ${week.map(s => `<p><strong>${s.day} – ${s.title}</strong> ${s.required ? '(Required)' : '(Optional)'}<br><small>${s.desc.replace(/\n/g, '<br>')}</small></p>`).join('')}
+  `).join('');
+}
+
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'progress') renderProgress();
+  if (name === 'guide') renderGuide();
+}
+
+window.onload = function() {
+  const last = localStorage.getItem('hm_calendar_last');
+  if (last) document.getElementById('usernameInput').value = last;
+};
+</script>
+</body>
+</html>
